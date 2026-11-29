@@ -57,25 +57,122 @@
         };
 
         let currentWeapon = weapons.pistol, canShoot = true, macheteSlash = null;
-        let abilityAvailable = true, abilityActive = false, abilityTimer = 0, originalFireRate = 0, originalMacheteRange = 80;
+        let abilityAvailable = true, abilityActive = false, abilityTimer = 0;
 
-        // Per-run weapon state (ammo etc.) so switching doesn't reset to defaults
-        let playerWeaponsState = {}; // { weaponType: { ...weaponData, ammo, _consumeAcc? } }
-        function ensureWeaponState(type) {
-            if (!playerWeaponsState[type]) {
-                // clone from base weapons definition
-                playerWeaponsState[type] = { ...weapons[type] };
-            }
-            return playerWeaponsState[type];
-        }
-        function equipWeapon(type) {
-            // save current state back (currentWeapon is already a reference-like object)
-            if (player.weapon && currentWeapon) {
-                playerWeaponsState[player.weapon] = { ...currentWeapon };
-            }
-            player.weapon = type;
-            currentWeapon = { ...ensureWeaponState(type) };
+        // References to physical items, not an invisible per-type weapon stash.
+        let loadout = null;
+        function syncEquippedWeapon() {
+            player.weapon = loadout.current.weaponType;
+            currentWeapon = loadout.current.weapon;
             updateHUD();
+        }
+        function getFuelState() {
+            if (!loadout) return null;
+            if (loadout.personal.weaponType === 'flamethrower') return loadout.personal.weapon;
+            return player.weapon === 'flamethrower' ? currentWeapon : null;
+        }
+        function getDropPosition(incoming) {
+            let fallback = null;
+            const aim = Math.atan2(mouse.worldY - player.y, mouse.worldX - player.x);
+            for (const distance of [player.radius + 36, 30, 0]) {
+                for (const turn of [0, 1, -1, 2, -2, 3, -3, 4]) {
+                    const angle = aim + turn * Math.PI / 4;
+                    const x = player.x + Math.cos(angle) * distance;
+                    const y = player.y + Math.sin(angle) * distance;
+                    if (x < 30 || y < 30 || x > WORLD_WIDTH - 30 || y > WORLD_HEIGHT - 30) continue;
+                    if (!checkWallCollision(x, y, 20) && hasLineOfSight(player.x, player.y, x, y)) {
+                        const position = { x, y, rotation: angle };
+                        fallback ||= position;
+                        if (!weaponPickups.some(item => item !== incoming &&
+                            Math.hypot(x - item.x, y - item.y) < 20 + item.radius + 8)) return position;
+                    }
+                }
+            }
+            return fallback; // Cancel only if every position is blocked; never lose a gun in a wall.
+        }
+        function equipWeapon(type, item = null) {
+            const position = loadout.current !== loadout.personal ? getDropPosition(item) : null;
+            if (loadout.current !== loadout.personal && !position) return false;
+            const incoming = item || (type === player.startingWeapon ? loadout.personal : loadout.make(type));
+            const dropped = loadout.take(incoming);
+            if (dropped) {
+                Object.assign(dropped, position);
+                weaponPickups.push(dropped);
+            }
+            syncEquippedWeapon();
+            return true;
+        }
+        function getPickupCandidate() {
+            let nearest = null;
+            const consider = (item, kind) => {
+                const distance = Math.hypot(player.x - item.x, player.y - item.y);
+                if (distance > player.radius + item.radius + 20 ||
+                    !hasLineOfSight(player.x, player.y, item.x, item.y)) return;
+                if (!nearest || distance < nearest.distance) nearest = { item, kind, distance };
+            };
+            for (const item of weaponPickups) if (item.location === 'ground') consider(item, 'weapon');
+            const fuel = getFuelState();
+            if (fuel && fuel.ammo < fuel.ammoCapacity) for (const item of flameFuelPickups) consider(item, 'fuel');
+            return nearest;
+        }
+        function pickupWeapon() {
+            if (gameState !== 'playing') return false;
+            const candidate = getPickupCandidate();
+            if (!candidate) return false;
+            const item = candidate.item;
+            if (candidate.kind === 'fuel') {
+                const fuel = getFuelState();
+                fuel.ammo = Math.min(fuel.ammoCapacity, fuel.ammo + item.amount);
+                flameFuelPickups.splice(flameFuelPickups.indexOf(item), 1);
+                flameFuelSpawnedThisZero = false;
+                updateHUD();
+            } else {
+                if (!equipWeapon(item.weaponType, item)) return false;
+                weaponPickups.splice(weaponPickups.indexOf(item), 1);
+            }
+            playSound('pew');
+            return true;
+        }
+        function drawWeaponPickups() {
+            const candidate = getPickupCandidate();
+            for (const item of weaponPickups) {
+                const selected = candidate?.item === item;
+                const empty = item.weapon.ammo === 0;
+                const pulse = reducedMotion.matches ? 0 : Math.sin(simulationTime / 200) * 2;
+                ctx.save();
+                ctx.fillStyle = empty ? '#31313c' : 'rgba(10, 12, 26, 0.85)';
+                ctx.beginPath(); ctx.arc(item.x, item.y, item.radius + pulse, 0, Math.PI * 2); ctx.fill();
+                ctx.strokeStyle = selected ? '#ffffff' : empty ? '#747488' : item.weapon.color;
+                ctx.lineWidth = selected ? 3 : 1.5;
+                ctx.shadowColor = item.weapon.color; ctx.shadowBlur = empty ? 0 : selected ? 16 : 6;
+                ctx.stroke(); ctx.shadowBlur = 0;
+                ctx.save(); ctx.translate(item.x, item.y); ctx.rotate(item.rotation ?? Math.PI / 4);
+                ctx.globalAlpha = empty ? 0.5 : 1; drawWeapon(0, 0, item.weaponType, 0.65); ctx.restore();
+                ctx.fillStyle = selected ? '#fff' : '#c5c5d5'; ctx.textAlign = 'center';
+                ctx.font = 'bold 13px Courier New';
+                ctx.fillText(item.weapon.name, item.x, item.y - 35);
+                const ammo = empty ? (currentLanguage === 'ru' ? 'ПУСТО' : 'EMPTY') :
+                    item.weapon.ammo === Infinity ? '∞' : `${item.weapon.ammo}/${item.weapon.ammoCapacity}`;
+                ctx.fillStyle = empty ? '#ff8f9d' : '#b4e9ed';
+                ctx.font = '12px Courier New'; ctx.fillText(ammo, item.x, item.y + 36);
+                if (selected) {
+                    const exchange = loadout.current !== loadout.personal;
+                    const text = currentLanguage === 'ru' ? (exchange ? '[E] Заменить' : '[E] Подобрать') :
+                        (exchange ? '[E] Swap' : '[E] Pick up');
+                    ctx.font = 'bold 14px Courier New';
+                    ctx.fillStyle = 'rgba(5,5,16,0.92)'; ctx.fillRect(item.x - 76, item.y + 43, 152, 24);
+                    ctx.fillStyle = '#00ffff'; ctx.fillText(text, item.x, item.y + 60);
+                }
+                ctx.restore();
+            }
+            if (candidate?.kind === 'fuel') {
+                const f = candidate.item;
+                ctx.save(); ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.arc(f.x, f.y, f.radius + 6, 0, Math.PI * 2); ctx.stroke();
+                ctx.fillStyle = '#00ffff'; ctx.font = 'bold 14px Courier New'; ctx.textAlign = 'center';
+                ctx.fillText(currentLanguage === 'ru' ? '[E] Топливо +30' : '[E] Fuel +30', f.x, f.y + 42);
+                ctx.restore();
+            }
         }
         let enemies = [], bullets = [], enemyBullets = [], weaponPickups = [], walls = [], obstacles = [], boss = null, miniBoss = null, mainEnemiesDefeated = false;
         let enemyIdCounter = 1;
@@ -708,6 +805,7 @@
                     if (levelNameEl) levelNameEl.textContent = title;
                 }
             }
+            if (loadout) updateHUD();
         }
 
         function fitGameViewport() {
@@ -940,8 +1038,8 @@
             if (e.key === 'Escape' && gameState === 'playing') pauseGame();
             else if (e.key === 'Escape' && gameState === 'paused') resumeGame();
 
-            if (gameState === 'playing' && (e.key.toLowerCase() === 'e' || e.key === 'у' || e.key === 'У')) pickupWeapon();
-            if (e.key === ' ' && gameState === 'playing') { e.preventDefault(); switchToPistol(); }
+            if (!e.repeat && gameState === 'playing' && (e.key.toLowerCase() === 'e' || e.key === 'у' || e.key === 'У')) pickupWeapon();
+            if (e.key === ' ' && gameState === 'playing') { e.preventDefault(); if (!e.repeat) switchToPistol(); }
         });
         document.addEventListener('keyup', (e) => {
             keys[e.key.toLowerCase()] = false;
@@ -966,10 +1064,8 @@
             if (!abilityAvailable || gameState !== 'playing') return;
 
             if (selectedCharacter === 'standard') {
-                if (player.weapon === player.startingWeapon) return;
+                if (loadout.current === loadout.personal) return;
                 abilityAvailable = false; abilityActive = true; abilityTimer = 180;
-                originalFireRate = weapons[player.weapon].fireRate;
-                currentWeapon.fireRate = Math.floor(originalFireRate / 3);
                 document.getElementById('abilityStatus').style.display = 'block';
                 document.getElementById('abilityText').textContent = 'Активна!';
                 document.getElementById('abilityText').style.color = '#00ff00';
@@ -989,8 +1085,6 @@
                 document.getElementById('abilityText').style.color = '#ff0000';
             } else if (selectedCharacter === 'machete_char') {
                 abilityAvailable = false; abilityActive = true; abilityTimer = 600;
-                weapons.machete.range = 150;
-                currentWeapon.range = 150;
                 document.getElementById('abilityStatus').style.display = 'block';
                 document.getElementById('abilityText').textContent = 'БУЙСТВО!';
                 document.getElementById('abilityText').style.color = '#ff0000';
@@ -1012,9 +1106,7 @@
                 abilityTimer--;
                 if (abilityTimer <= 0) {
                     abilityActive = false;
-                    if (selectedCharacter === 'standard') currentWeapon.fireRate = weapons[player.weapon].fireRate;
-                    else if (selectedCharacter === 'machete_char') { weapons.machete.range = originalMacheteRange; currentWeapon.range = originalMacheteRange; }
-                    else if (selectedCharacter === 'pyro') { pyroAura.active = false; }
+                    if (selectedCharacter === 'pyro') { pyroAura.active = false; }
                     document.getElementById('abilityText').textContent = 'Использована';
                     document.getElementById('abilityText').style.color = '#ff0000';
                 }
@@ -1269,7 +1361,8 @@
         }
 
         function switchToPistol() {
-            equipWeapon(player.startingWeapon);
+            if (gameState !== 'playing' || !loadout || loadout.current === loadout.personal) return false;
+            return equipWeapon(player.startingWeapon, loadout.personal);
         }
 
         let ambientParticles = [];
@@ -1281,13 +1374,11 @@
             combatEffects.reset(); muzzleFlashes = [];
             canShoot = true; shootCooldown = 0; resetInput();
             camera.shakeDuration = 0; camera.shakeX = 0; camera.shakeY = 0;
-            weapons.machete.range = originalMacheteRange;
             player.x = level === 0 ? WORLD_WIDTH / 2 : 150; player.y = level === 0 ? WORLD_HEIGHT / 2 : 150;
             abilityAvailable = true; abilityActive = false; abilityTimer = 0;
             player.lastHpThreshold = 100;
             medkitUsed = false;
             document.getElementById('miniBossHealth').style.display = 'none';
-            for (const type in weapons) if (weapons[type].originalAmmo !== undefined) { weapons[type].ammo = weapons[type].originalAmmo; delete weapons[type].originalAmmo; }
 
             applyLevelTheme(level);
 
@@ -1299,16 +1390,9 @@
                 pyro: { hp: 100, maxHP: 100, color: '#ff7a00', hasTopLine: false, radius: 15, startingWeapon: 'flamethrower' }
             };
             Object.assign(player, charConfigs[selectedCharacter]);
-            if (selectedCharacter === 'ammo') for (const type in weapons) if (weapons[type].ammo !== Infinity) { weapons[type].originalAmmo = weapons[type].ammo; weapons[type].ammo *= 2; }
 
-            // Reset per-run weapon state
-            // Important: clear current weapon references so we don't carry ammo from previous level
-            player.weapon = null;
-            currentWeapon = null;
-            playerWeaponsState = {};
-            // Ensure starting weapon exists in state (with current "weapons" params, incl. ammo x2 for shooter)
-            ensureWeaponState(player.startingWeapon);
-            equipWeapon(player.startingWeapon);
+            loadout = GameInventory.create(weapons, player.startingWeapon, selectedCharacter === 'ammo' ? 2 : 1);
+            syncEquippedWeapon();
 
             enemies = []; bullets = []; enemyBullets = []; weaponPickups = []; walls = []; obstacles = []; boss = null; miniBoss = null; mainEnemiesDefeated = false; kills = 0; weaponSpawnTimer = 0; macheteSlash = null;
             flameParticles = [];
@@ -1592,7 +1676,7 @@
                             break;
                         }
                         case 2: {
-                            const st = (player.weapon === 'flamethrower') ? currentWeapon : (playerWeaponsState['flamethrower'] || null);
+                            const st = getFuelState();
                             const ammoVal = st ? st.ammo : null;
                             if (ammoVal === 0 && flameFuelPickups.length > 0) {
                                 displayTutorialText("Топливо появилось! Найдите и подберите +30 (подойдите и нажмите E).", 4000);
@@ -1601,7 +1685,7 @@
                             break;
                         }
                         case 3: {
-                            const st = (player.weapon === 'flamethrower') ? currentWeapon : (playerWeaponsState['flamethrower'] || null);
+                            const st = getFuelState();
                             const ammoVal = st ? st.ammo : null;
                             if (ammoVal !== null && ammoVal > 0) {
                                 pyroTutorialStartAmmo = ammoVal;
@@ -1620,7 +1704,7 @@
                             }
                             break;
                         case 5: {
-                            const st = (player.weapon === 'flamethrower') ? currentWeapon : (playerWeaponsState['flamethrower'] || null);
+                            const st = getFuelState();
                             const ammoVal = st ? st.ammo : null;
                             const ammoOk = (pyroTutorialStartAmmo !== null && ammoVal !== null && ammoVal >= pyroTutorialStartAmmo + 10);
                             const enemyOk = (enemies.length === 0);
@@ -1817,9 +1901,10 @@
         }
 
         function createWeaponPickup(weaponType, x, y) {
-            let weaponData = { ...weapons[weaponType] };
-            if (selectedCharacter === 'ammo' && weaponData.ammo !== Infinity) weaponData.ammo = (weaponData.originalAmmo !== undefined ? weaponData.originalAmmo : weaponData.ammo) * 2;
-            weaponPickups.push({ x, y, radius: 20, weaponType, weapon: weaponData });
+            const item = loadout.make(weaponType);
+            Object.assign(item, { x, y, rotation: Math.PI / 4 });
+            weaponPickups.push(item);
+            return item;
         }
 
         function spawnBossWeapon() {
@@ -1831,44 +1916,6 @@
         function spawnFlameFuelPickup(amount = 30) {
             const pos = getRandomFreePosition(500, flameFuelPickups);
             if (pos) flameFuelPickups.push({ ...pos, radius: 18, amount });
-        }
-
-        function pickupWeapon() {
-            // First: flamethrower fuel
-            for (let i = flameFuelPickups.length - 1; i >= 0; i--) {
-                const f = flameFuelPickups[i];
-                if (Math.hypot(player.x - f.x, player.y - f.y) < player.radius + f.radius + 20) {
-                    // Only if the player actually HAS the flamethrower in this run
-                    const st = playerWeaponsState['flamethrower'] || (player.weapon === 'flamethrower' ? currentWeapon : null);
-                    if (st && st.ammo !== Infinity) {
-                        // Cap at 100 (fixed tank size). Always add exactly +30.
-                        const gain = 30;
-                        st.ammo = Math.min(100, (st.ammo || 0) + gain);
-                        // Persist in state
-                        playerWeaponsState['flamethrower'] = { ...st };
-                        // If currently holding flamethrower, sync currentWeapon too
-                        if (player.weapon === 'flamethrower') {
-                            currentWeapon.ammo = st.ammo;
-                        }
-                        flameFuelPickups.splice(i, 1);
-                        flameFuelSpawnedThisZero = false;
-                        updateHUD();
-                        playSound('pew');
-                    }
-                }
-            }
-
-            // Then: normal weapons
-            for (let i = weaponPickups.length - 1; i >= 0; i--) {
-                const p = weaponPickups[i];
-                if (Math.hypot(player.x - p.x, player.y - p.y) < player.radius + p.radius + 20) {
-                    // Save pickup weapon state (ammo etc.) and equip
-                    playerWeaponsState[p.weaponType] = { ...p.weapon };
-                    equipWeapon(p.weaponType);
-                    weaponPickups.splice(i, 1);
-                    playSound('pew');
-                }
-            }
         }
 
         function hasLineOfSight(x1, y1, x2, y2) {
@@ -2009,14 +2056,14 @@
 
                 playSound(currentWeapon.sound);
                 canShoot = false;
-                shootCooldown = Math.max(1, Math.ceil(currentWeapon.fireRate * 60 / 1000));
+                shootCooldown = Math.max(1, Math.ceil(currentWeapon.fireRate * (abilityActive && selectedCharacter === 'standard' && loadout.current !== loadout.personal ? 1 / 3 : 1) * 60 / 1000));
                 updateHUD();
                 return;
             }
 
             // ===== Melee =====
             if (currentWeapon.type === 'melee') {
-                const effectiveRange = currentWeapon.range;
+                const effectiveRange = abilityActive && selectedCharacter === 'machete_char' ? 150 : currentWeapon.range;
                 enemies.forEach(e => {
                     const dist = Math.hypot(player.x - e.x, player.y - e.y);
                     const angleToEnemy = Math.atan2(e.y - player.y, e.x - player.x);
@@ -2088,7 +2135,7 @@
             if (currentWeapon.ammo !== Infinity) currentWeapon.ammo--;
             playSound(currentWeapon.sound);
             canShoot = false;
-            shootCooldown = Math.max(1, Math.ceil(currentWeapon.fireRate * 60 / 1000));
+            shootCooldown = Math.max(1, Math.ceil(currentWeapon.fireRate * (abilityActive && selectedCharacter === 'standard' && loadout.current !== loadout.personal ? 1 / 3 : 1) * 60 / 1000));
             updateHUD();
         }
 
@@ -2257,11 +2304,9 @@
                 pyroAura.tickAcc += 1 / 60;
                 if (pyroAura.tickAcc >= 1) {
                     pyroAura.tickAcc = 0;
-                    const st = playerWeaponsState['flamethrower'] || (player.weapon === 'flamethrower' ? currentWeapon : null);
+                    const st = getFuelState();
                     if (st && st.ammo !== Infinity) {
-                        st.ammo = Math.min(100, (st.ammo || 0) + pyroAura.ammoPerSec);
-                        playerWeaponsState['flamethrower'] = { ...st };
-                        if (player.weapon === 'flamethrower') currentWeapon.ammo = st.ammo;
+                        st.ammo = Math.min(st.ammoCapacity, st.ammo + pyroAura.ammoPerSec);
                         // if we were at 0, allow next pickup spawn later
                         if (st.ammo > 0) flameFuelSpawnedThisZero = false;
                         updateHUD();
@@ -3119,7 +3164,7 @@
                 ctx.restore();
             });
 
-            weaponPickups.forEach(p => { const pulse = Math.sin(Date.now() / 200) * 3; ctx.shadowBlur = 20; ctx.shadowColor = p.weapon.color; ctx.fillStyle = p.weapon.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.radius + pulse, 0, Math.PI * 2); ctx.fill(); ctx.shadowBlur = 0; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.PI / 4); drawWeapon(0, 0, p.weaponType, 0.8); ctx.restore(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.font = 'bold 14px Arial'; ctx.textAlign = 'center'; ctx.fillText(p.weapon.name, p.x, p.y - 35); });
+            drawWeaponPickups();
 
             enemies.forEach(e => {
 
@@ -3296,6 +3341,10 @@
             if (hpEl) hpEl.textContent = hp;
             if (maxHpEl) maxHpEl.textContent = maxHP;
             if (weaponNameEl) weaponNameEl.textContent = currentWeapon.name;
+            const slotHint = document.getElementById('weaponSlotHint');
+            if (slotHint && loadout) slotHint.textContent = currentLanguage === 'ru'
+                ? (loadout.current === loadout.personal ? 'Личное оружие' : 'Пробел — бросить')
+                : (loadout.current === loadout.personal ? 'Personal weapon' : 'Space — drop');
             if (ammoEl) ammoEl.textContent = currentWeapon.ammo === Infinity ? '∞' : currentWeapon.ammo;
 
             // HUD animations
@@ -3376,7 +3425,6 @@
             pyroAura.active = false;
             pyroAura.t = 0;
             pyroAura.tickAcc = 0;
-            if (selectedCharacter === 'ammo') for (const type in weapons) if (weapons[type].originalAmmo !== undefined) { weapons[type].ammo = weapons[type].originalAmmo; delete weapons[type].originalAmmo; }
             try {
                 if (musicEnabled) safePlay(menuMusic);
             } catch (e) {}

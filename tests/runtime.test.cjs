@@ -41,7 +41,7 @@ function boot() {
         addEventListener: (name, fn) => callbacks.set('window:' + name, fn) };
     const context = vm.createContext({ document, window, console, CanvasRenderingContext2D: function () {},
         setTimeout: callback => { timeouts.push(callback); return timeouts.length; }, clearTimeout() {}, setInterval: () => 1, clearInterval() {}, requestAnimationFrame() {} });
-    for (const file of ['world.js', 'levels.js', 'effects.js', 'game.js']) {
+    for (const file of ['world.js', 'levels.js', 'effects.js', 'inventory.js', 'game.js']) {
         vm.runInContext(fs.readFileSync(path.join(root, 'src', file), 'utf8'), context, { filename: file });
     }
     const run = code => vm.runInContext(code, context);
@@ -137,4 +137,114 @@ test('all retained weapons render and attack without chapter-specific dependenci
         run(`equipWeapon('${type}'); canShoot=true; shoot(); update(); draw();`);
         assert.equal(run('player.weapon'), type);
     }
+});
+
+test('shotgun → rifle → same shotgun preserves spent ammo and one secondary slot', () => {
+    const { run, elements } = boot();
+    run(`startGame(1); walls=[]; weaponPickups=[];
+        globalThis.shotgun = createWeaponPickup('shotgun', player.x+25, player.y);
+        globalThis.rifle = createWeaponPickup('rifle', player.x+45, player.y);
+        pickupWeapon(); canShoot=true; shoot(); canShoot=true; shoot();`);
+    assert.equal(run('loadout.current === shotgun && currentWeapon === shotgun.weapon'), true);
+    assert.equal(run('shotgun.weapon.ammo'), 10);
+    assert.equal(elements.get('weaponName').textContent, 'Дробовик');
+    run('pickupWeapon()');
+    assert.ok(run('loadout.current === rifle && weaponPickups.length === 1 && weaponPickups[0] === shotgun'));
+    run('pickupWeapon()');
+    assert.equal(run('currentWeapon.ammo'), 10);
+    assert.ok(run('loadout.current === shotgun && weaponPickups[0] === rifle'));
+    run('switchToPistol(); switchToPistol()');
+    assert.ok(run("loadout.current === loadout.personal && player.weapon === 'pistol' && weaponPickups.length === 2"));
+    assert.equal(run('shotgun.weapon.ammo'), 10);
+});
+
+test('same-type weapons and empty weapons remain distinct objects', () => {
+    const { run } = boot();
+    run(`startGame(1); walls=[]; weaponPickups=[];
+        globalThis.a = createWeaponPickup('rifle',player.x+20,player.y);
+        globalThis.b = createWeaponPickup('rifle',player.x+30,player.y);
+        a.weapon.ammo=3; b.weapon.ammo=0; pickupWeapon(); pickupWeapon(); draw();`);
+    assert.ok(run('loadout.current === b && currentWeapon.ammo === 0 && weaponPickups[0] === a'));
+    run('canShoot=true; shoot()');
+    assert.equal(run('currentWeapon.ammo'), 0);
+    assert.equal(run('bullets.length'), 0);
+    run('pickupWeapon()');
+    assert.ok(run('loadout.current === a && currentWeapon.ammo === 3 && weaponPickups[0] === b'));
+});
+
+test('E picks only the highlighted reachable target, ignores repeats/pause and accepts Cyrillic', () => {
+    const { run, callbacks } = boot();
+    const keydown = callbacks.get('document:keydown');
+    run(`startGame(1); weaponPickups=[]; walls=[{x:player.x+18,y:player.y-40,width:5,height:80}];
+        globalThis.blocked=createWeaponPickup('sniper',player.x+30,player.y);
+        globalThis.near=createWeaponPickup('shotgun',player.x-35,player.y);
+        createWeaponPickup('rifle',player.x-45,player.y);`);
+    assert.ok(run('getPickupCandidate().item === near'));
+    keydown({ key: 'У', repeat: false });
+    assert.ok(run('loadout.current === near && weaponPickups.length === 2'));
+    keydown({ key: 'e', repeat: true });
+    assert.ok(run('loadout.current === near'));
+    run('pauseGame()');
+    keydown({ key: 'e', repeat: false });
+    keydown({ key: ' ', preventDefault() {} });
+    assert.ok(run('loadout.current === near'));
+    assert.equal(run('pickupWeapon()'), false);
+    run('resumeGame(); walls=[]');
+    keydown({ key: ' ', repeat: false, preventDefault() {} });
+    assert.ok(run('loadout.current === loadout.personal && weaponPickups.includes(near)'));
+});
+
+test('drop near walls stays reachable; no safe position cancels without losing either gun', () => {
+    const { run } = boot();
+    run(`startGame(1); weaponPickups=[]; walls=[]; equipWeapon('shotgun');
+        player.x=100;player.y=100;mouse.worldX=500;mouse.worldY=100;
+        walls=[{x:125,y:30,width:25,height:200}];
+        globalThis.held=loadout.current; switchToPistol();`);
+    assert.ok(run('weaponPickups[0] === held && !checkWallCollision(held.x,held.y,held.radius)'));
+    assert.ok(run('hasLineOfSight(player.x,player.y,held.x,held.y)'));
+    run(`pickupWeapon(); walls=[{x:player.x-200,y:player.y-200,width:400,height:400}];
+        globalThis.other=createWeaponPickup('smg',player.x,player.y);`);
+    assert.equal(run('switchToPistol()'), false);
+    assert.ok(run('loadout.current === held && !weaponPickups.includes(held) && weaponPickups.includes(other)'));
+});
+
+test('ammo bonus applies once per new item and never mutates weapon templates or another session', () => {
+    const { run } = boot();
+    run(`selectedCharacter='ammo'; startGame(1);walls=[];weaponPickups=[];
+        globalThis.old=createWeaponPickup('shotgun',player.x+20,player.y);
+        pickupWeapon(); canShoot=true; shoot(); switchToPistol(); pickupWeapon();`);
+    assert.equal(run('currentWeapon.ammo'), 23);
+    assert.equal(run('weapons.shotgun.ammo'), 12);
+    run(`selectedCharacter='standard'; restartLevel(); walls=[];weaponPickups=[];
+        createWeaponPickup('shotgun',player.x+20,player.y);pickupWeapon();`);
+    assert.equal(run('currentWeapon.ammo'), 12);
+    assert.throws(() => run('loadout.take(old)'), /another session/);
+});
+
+test('personal pyro fuel survives secondary, fuel pickup and aura without stale copies', () => {
+    const { run } = boot();
+    run(`selectedCharacter='pyro';startGame(1);walls=[];weaponPickups=[];
+        loadout.personal.weapon.ammo=20;equipWeapon('rifle');
+        flameFuelPickups=[{x:player.x+20,y:player.y,radius:18,amount:30}];pickupWeapon();
+        useAbility();for(let i=0;i<61;i++)update();switchToPistol();`);
+    assert.equal(run('currentWeapon.ammo'), 60);
+    assert.ok(run('currentWeapon === loadout.personal.weapon && flameFuelPickups.length === 0'));
+    run('restartLevel()');
+    assert.equal(run('currentWeapon.ammo'), 100);
+    assert.equal(run('pyroAura.active'), false);
+});
+
+test('rapid fire and rage are temporary effects, not mutations carried into ground items', () => {
+    const { run } = boot();
+    run(`startGame(1);walls=[];weaponPickups=[];equipWeapon('rifle');useAbility();
+        canShoot=true;shoot();globalThis.boostedCooldown=shootCooldown;
+        switchToPistol();equipWeapon('shotgun');abilityTimer=1;updateAbility();canShoot=true;shoot();`);
+    assert.ok(run('boostedCooldown < Math.ceil(weapons.rifle.fireRate*60/1000)'));
+    assert.ok(run('weaponPickups[0].weapon.fireRate === weapons.rifle.fireRate'));
+    assert.equal(run('shootCooldown'), run('Math.ceil(weapons.shotgun.fireRate*60/1000)'));
+    run(`selectedCharacter='machete_char';startGame(1);walls=[];weaponPickups=[];useAbility();
+        equipWeapon('rifle');switchToPistol();canShoot=true;shoot();`);
+    assert.equal(run('macheteSlash.radius'), 165);
+    run('abilityTimer=1;updateAbility();canShoot=true;shoot()');
+    assert.equal(run('macheteSlash.radius'), run('15+weapons.machete.range'));
 });

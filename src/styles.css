@@ -308,3 +308,7 @@
 .flex { display: flex; }
 .flex-col { flex-direction: column; }
 .leading-tight { line-height: 1.25; }
+
+/* Readable ownership and drop action in the existing ammo HUD. */
+.weapon-label { font-size: 13px; font-weight: bold; color: #a8ffff; margin-bottom: 3px; }
+.weapon-slot-hint { font-size: 10px; color: #ddd; margin-top: 4px; letter-spacing: 0.4px; }
