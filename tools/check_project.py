@@ -49,7 +49,7 @@ class ProjectChecks(unittest.TestCase):
         choices = re.findall(r'onclick="selectLevelForCharacterChoice\((\d+)\)"', self.html)
         self.assertEqual(choices, ['0', '1', '2', '3', '4', '5'])
         scripts = re.findall(r'<script src="([^"]+)"', self.html)
-        self.assertEqual(scripts, ['src/world.js', 'src/levels.js', 'src/effects.js', 'src/game.js'])
+        self.assertEqual(scripts, ['src/world.js', 'src/levels.js', 'src/effects.js', 'src/inventory.js', 'src/game.js'])
         for removed in ('chapter2', 'hotrod', 'skyward', 'skyler', 'mesh_dual', 'levelGrid2'):
             self.assertNotIn(removed.lower(), (self.html + self.js).lower())
 

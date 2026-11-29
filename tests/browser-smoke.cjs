@@ -55,6 +55,36 @@ const assert = require('node:assert/strict');
             draw();
             return enemies[0].hp < enemies[0].maxHP && combatEffects.particles.length > 0 && combatEffects.traces.length > 0;
         }));
+        // Drive the actual key handler; deterministic nearby pickups, live Canvas rendering.
+        await page.evaluate(() => {
+            selectedCharacter='standard'; startGame(1); walls=[]; weaponPickups=[];
+            enemies=[createEnemy(1600,1500,'tank',1)]; enemies[0].speed=0;
+            player.hp=10000; mouse.worldX=800; mouse.worldY=150;
+            globalThis.testShotgun=createWeaponPickup('shotgun',player.x+25,player.y);
+            globalThis.testRifle=createWeaponPickup('rifle',player.x+42,player.y);
+        });
+        await page.keyboard.press('e');
+        assert.ok(await page.evaluate(() => loadout.current===testShotgun && weaponPickups.length===1));
+        await page.evaluate(() => { canShoot=true;shoot();canShoot=true;shoot(); });
+        await page.keyboard.press('e');
+        assert.ok(await page.evaluate(() => loadout.current===testRifle && weaponPickups[0]===testShotgun));
+        await page.keyboard.press('e');
+        assert.ok(await page.evaluate(() => loadout.current===testShotgun && currentWeapon.ammo===10));
+        await page.keyboard.press('Space');
+        assert.ok(await page.evaluate(() => loadout.current===loadout.personal && weaponPickups.includes(testShotgun)));
+        await page.evaluate(() => { player.x=testShotgun.x;player.y=testShotgun.y; });
+        await page.keyboard.press('e');
+        assert.ok(await page.evaluate(() => loadout.current===testShotgun && currentWeapon.ammo===10));
+        await page.locator('#weaponName').isVisible().then(visible => assert.ok(visible));
+        assert.equal(await page.locator('#weaponSlotHint').textContent(), 'Space — drop');
+        await page.evaluate(() => {
+            currentWeapon.ammo=0;switchToPistol();
+            player.x=testShotgun.x;player.y=testShotgun.y;draw();
+        });
+        await page.keyboard.press('e');
+        assert.ok(await page.evaluate(() => loadout.current===testShotgun && currentWeapon.ammo===0));
+        await page.keyboard.press('Space');
+        console.log('PASS: real E/Space, shotgun 12→10→rifle→same shotgun 10, empty item, visible HUD');
         if (process.env.SCREENSHOT_PATH) await page.screenshot({ path: process.env.SCREENSHOT_PATH });
         await page.evaluate(() => { startHardMode(); backToLevelSelect(); });
         assert.equal(await page.evaluate(() => hardMode), false);
