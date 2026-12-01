@@ -41,7 +41,7 @@ function boot() {
         addEventListener: (name, fn) => callbacks.set('window:' + name, fn) };
     const context = vm.createContext({ document, window, console, CanvasRenderingContext2D: function () {},
         setTimeout: callback => { timeouts.push(callback); return timeouts.length; }, clearTimeout() {}, setInterval: () => 1, clearInterval() {}, requestAnimationFrame() {} });
-    for (const file of ['world.js', 'levels.js', 'effects.js', 'inventory.js', 'game.js']) {
+    for (const file of ['world.js', 'levels.js', 'effects.js', 'inventory.js', 'shooter-ai.js', 'campaign-ai.js', 'game.js']) {
         vm.runInContext(fs.readFileSync(path.join(root, 'src', file), 'utf8'), context, { filename: file });
     }
     const run = code => vm.runInContext(code, context);
@@ -247,4 +247,56 @@ test('rapid fire and rage are temporary effects, not mutations carried into grou
     assert.equal(run('macheteSlash.radius'), 165);
     run('abilityTimer=1;updateAbility();canShoot=true;shoot()');
     assert.equal(run('macheteSlash.radius'), run('15+weapons.machete.range'));
+});
+
+test('warehouse deploys all four shared AI roles, other campaign floors retain their enemies',()=>{
+    const {run}=boot();run('startGame(1)');
+    assert.equal(run('enemies.length'),10);
+    assert.ok(run("enemies.every(e=>e.ai && e.profile===ShooterAI.profiles[e.type])"));
+    assert.equal(run("JSON.stringify(enemies.reduce((a,e)=>(a[e.type]=(a[e.type]||0)+1,a),{}))").includes('heavy'),true);
+    run('for(let i=0;i<120;i++)update();draw()');
+    assert.ok(run('enemies.every(e=>!checkWallCollision(e.x,e.y,e.radius))'));
+    const before=run('JSON.stringify(enemies.map(e=>[e.x,e.y,e.state,e.memory,e.timer]))');
+    run('pauseGame();for(let i=0;i<60;i++)update()');
+    assert.equal(run('JSON.stringify(enemies.map(e=>[e.x,e.y,e.state,e.memory,e.timer]))'),before);
+    run('restartLevel()');assert.ok(run("enemies.every(e=>e.state==='idle' && e.lastSeen===null)"));
+    const initial=run('JSON.stringify(enemies.map(e=>[e.id,e.x,e.y,e.preferred,e.side]))');
+    run('restartLevel()');assert.equal(run('JSON.stringify(enemies.map(e=>[e.id,e.x,e.y,e.preferred,e.side]))'),initial);
+    for(const level of [0,2,3,4,5]){run(`startGame(${level})`);assert.ok(run('enemies.every(e=>!e.ai)'));}
+});
+
+test('warehouse AI warns then fires through campaign pipeline; shield blocks both bullet and lunge',()=>{
+    const {run}=boot();
+    run(`selectedCharacter='tank';startGame(1);walls=[];obstacles=[];
+        enemies=[createEnemy(500,150,'shooter',1)];player.hp=200;
+        useAbility();for(let i=0;i<160;i++)update();draw();`);
+    assert.equal(run('player.hp'),200);
+    assert.ok(run("enemies[0].history.includes('burst')"));
+    run(`abilityActive=false;enemyBullets=[{ai:true,ownerId:999,x:player.x+50,y:player.y,
+        speedX:-80,speedY:0,radius:4,damage:8,color:'#fff'}]; update();`);
+    assert.equal(run('player.hp'),192);
+    run(`enemies=[createEnemy(player.x+60,player.y,'rusher',1)];
+        enemies[0].state='lunge';enemies[0].timer=0.24;enemies[0].aim=Math.PI;
+        enemies[0].lastSeen={x:player.x,y:player.y};enemies[0].memory=16;
+        abilityActive=true;for(let i=0;i<20;i++)update();`);
+    assert.equal(run('player.hp'),192);
+    assert.ok(run('enemies[0].hitSwing'));
+});
+
+test('new warehouse bodies support ballistic kills, melee, flame and aura with normal completion',()=>{
+    const {run}=boot();
+    run(`startGame(1);walls=[];obstacles=[];enemies=[createEnemy(200,150,'shooter',1)];
+        bullets=[{x:100,y:150,speedX:200,speedY:0,radius:5,damage:75,color:'#fff'}];updatePlayerProjectiles();update();`);
+    assert.equal(run('kills'),1);assert.equal(run('gameState'),'complete');
+    run(`selectedCharacter='machete_char';startGame(1);walls=[];obstacles=[];
+        enemies=[createEnemy(player.x+40,player.y,'rusher',1)];mouse.worldX=player.x+100;mouse.worldY=player.y;
+        canShoot=true;shoot();canShoot=true;shoot();update();`);
+    assert.equal(run('kills'),1);assert.equal(run('enemies.length'),0);
+    run(`selectedCharacter='pyro';startGame(1);walls=[];obstacles=[];
+        enemies=[createEnemy(player.x+70,player.y,'shooter',1)];enemies[0].hp=1;
+        mouse.worldX=player.x+100;mouse.worldY=player.y;canShoot=true;shoot();for(let i=0;i<20;i++)update();`);
+    assert.equal(run('enemies.length'),0);
+    run(`startGame(1);walls=[];obstacles=[];enemies=[createEnemy(player.x+60,player.y,'heavy',1)];
+        enemies[0].hp=1;useAbility();for(let i=0;i<10;i++)update();`);
+    assert.equal(run('enemies.length'),0);assert.equal(run('kills'),1);
 });

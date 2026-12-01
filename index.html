@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Hotline Circles</title>
     <link rel="stylesheet" href="src/styles.css">
+    <link rel="stylesheet" href="src/menu.css">
 </head>
 <body>
     <canvas id="menuBg" aria-hidden="true"></canvas>
@@ -16,13 +17,35 @@
     <audio id="level4Music" loop><source src="audio/5.mp3" type="audio/mpeg"></audio>
     <audio id="bossMusic" loop><source src="audio/6.mp3" type="audio/mpeg"></audio>
 
-    <div id="mainMenu" class="menu" style="display:flex; flex-direction:column; align-items:center; width:100%; max-width:520px; position:relative; padding:40px 60px; border-radius:24px; background:radial-gradient(circle at top, rgba(255,0,255,0.18), transparent 60%), radial-gradient(circle at bottom, rgba(0,255,255,0.16), transparent 55%), linear-gradient(135deg, rgba(10,10,30,0.95), rgba(5,5,20,0.98)); box-shadow:0 0 40px rgba(255,0,255,0.35), 0 0 70px rgba(0,255,255,0.25); border:1px solid rgba(255,255,255,0.08); backdrop-filter: blur(14px);">
-        <button id="secretButton" style="position:absolute; top:52px; left:50%; transform:translateX(-84px); width:46px; height:46px; background:transparent; border:none; cursor:pointer; opacity:0; z-index:1000;" onclick="checkSecretCode()"></button>
-        <h1 id="titleText">HOTLINE CIRCLES</h1>
-        <button id="startButton" class="menu-button" onclick="showLevelSelect()">Начать игру</button>
-        <button id="hardModeButton" class="menu-button" style="background: linear-gradient(45deg, #ff0000, #8B0000);" onclick="startHardMode()">💀 HARD-MODE 💀</button>
-        <a id="devRoomLink" class="menu-button" href="dev-room.html" style="display:block; text-decoration:none; font-size:18px; background:linear-gradient(45deg,#123044,#215a68);">△ Комната разработчика / AI LAB</a>
-        <button id="settingsButton" class="menu-button" style="background: linear-gradient(45deg,#444,#888);" onclick="openSettings()">⚙️ Настройки</button>
+    <div id="mainMenu" class="menu main-menu" style="display:flex;">
+        <div class="menu-identity">
+            <div class="menu-kicker">HC—01 <span id="menuEdition">АРКАДНЫЙ БОЕВИК / ВИД СВЕРХУ</span></div>
+            <h1 id="titleText" aria-label="Hotline Circles"><span>HOTLINE</span><span>CIRCLES<span class="logo-period">.</span></span></h1>
+            <button id="secretButton" aria-label="Секретный код" onclick="checkSecretCode()"></button>
+        </div>
+        <nav class="main-actions" aria-label="Главное меню">
+            <button id="startButton" class="menu-button" data-index="01" onclick="showLevelSelect()">Начать игру</button>
+            <button id="hardModeButton" class="menu-button" data-index="02" onclick="startHardMode()">HARD-MODE</button>
+            <a id="devRoomLink" class="menu-button" data-index="03" href="dev-room.html">Комната разработчика</a>
+            <button id="settingsButton" class="menu-button" data-index="04" onclick="openSettings()">Настройки</button>
+        </nav>
+        <div class="menu-footer-line"><span id="menuTagline">БЫСТРО ДУМАЙ. БЫСТРЕЕ ДЕЙСТВУЙ.</span><span>HC / 26</span></div>
+        <div class="menu-poster" aria-hidden="true">
+            <svg viewBox="0 0 760 840" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M64 100H660M64 740H660M104 60V780M620 60V780" stroke="currentColor" opacity=".15"/>
+                <circle cx="390" cy="412" r="255" stroke="currentColor" stroke-width="100"/>
+                <path d="M390 157A255 255 0 0 1 645 412" stroke="#ec553f" stroke-width="102"/>
+                <path d="M72 596L685 205" stroke="#0e1110" stroke-width="36"/>
+                <path d="M72 596L685 205" stroke="#ec553f" stroke-width="3"/>
+                <path d="M390 60V130M390 694V780M38 412H110M675 412H746" stroke="currentColor" stroke-width="2"/>
+                <path d="M290 324L466 412L290 500Z" fill="#d4e484"/>
+                <circle cx="200" cy="650" r="18" fill="#ec553f"/><path d="M238 636H266V664H238Z" stroke="#0e1110" stroke-width="3"/>
+                <path d="M285 666L302 636L319 666Z" stroke="#0e1110" stroke-width="3"/>
+                <path d="M585 112H650V177M130 665V730H195" stroke="currentColor" stroke-width="3"/>
+            </svg>
+            <div class="poster-caption"><span id="menuFeature">01 / СКЛАД</span><span id="menuFeatureNote">НОВЫЕ ПРАВИЛА ОХОТЫ</span></div>
+            <span class="poster-registration">CIRCLE / TRIANGLE / SQUARE — NO SAFE SHAPES</span>
+        </div>
     </div>
 
     <div id="settingsMenu" class="menu" style="display:none; background:rgba(0,0,0,0.95); padding:30px 40px; border:3px solid #00ffff; border-radius:10px;">
@@ -171,6 +194,8 @@
     <script src="src/levels.js"></script>
     <script src="src/effects.js"></script>
     <script src="src/inventory.js"></script>
+    <script src="src/shooter-ai.js"></script>
+    <script src="src/campaign-ai.js"></script>
     <script src="src/game.js"></script>
 </body>
 </html>

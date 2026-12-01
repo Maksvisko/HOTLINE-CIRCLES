@@ -1,0 +1,11 @@
+Hotline Cut — original geometric display typeface.
+
+Glyph geometry is authored in tools/build_display_font.py for HOTLINE CIRCLES.
+No source font or third-party glyph outlines were used.
+The font and its glyph definitions are dedicated to the public domain under
+CC0 1.0 Universal: https://creativecommons.org/publicdomain/zero/1.0/
+
+You may copy, modify, redistribute and use the font, including commercially.
+This dedication covers the typeface and its glyph definitions, not the entire game.
+The build tool uses fontTools and Brotli; these are optional authoring dependencies
+and are not included as runtime dependencies of the game.

@@ -49,7 +49,7 @@ class ProjectChecks(unittest.TestCase):
         choices = re.findall(r'onclick="selectLevelForCharacterChoice\((\d+)\)"', self.html)
         self.assertEqual(choices, ['0', '1', '2', '3', '4', '5'])
         scripts = re.findall(r'<script src="([^"]+)"', self.html)
-        self.assertEqual(scripts, ['src/world.js', 'src/levels.js', 'src/effects.js', 'src/inventory.js', 'src/game.js'])
+        self.assertEqual(scripts, ['src/world.js', 'src/levels.js', 'src/effects.js', 'src/inventory.js', 'src/shooter-ai.js', 'src/campaign-ai.js', 'src/game.js'])
         for removed in ('chapter2', 'hotrod', 'skyward', 'skyler', 'mesh_dual', 'levelGrid2'):
             self.assertNotIn(removed.lower(), (self.html + self.js).lower())
 
@@ -95,8 +95,20 @@ class ProjectChecks(unittest.TestCase):
         ids = set(re.findall(r"\$\('([^']+)'\)", js))
         self.assertEqual(ids - set(page.ids), set())
         self.assertIn('href="dev-room.html"', self.html)
-        self.assertNotIn('ShooterAI', self.js)  # No experimental AI in campaign yet.
+        self.assertIn('CampaignAI.update', self.js)  # Shared brain, separate room simulation.
+        self.assertNotIn('GameLab', self.js)
         self.assertIn('dev-room.html', (ROOT / '.github/workflows/pages.yml').read_text())
+
+    def test_original_menu_font_is_local_and_published(self):
+        css = (ROOT / 'src/menu.css').read_text(encoding='utf-8')
+        self.assertIn('@font-face', css)
+        self.assertIn('Hotline Cut', css)
+        font = ROOT / 'src/fonts/hotline-cut.woff2'
+        self.assertEqual(font.read_bytes()[:4], b'wOF2')
+        self.assertIn('CC0', (ROOT / 'src/fonts/LICENSE.txt').read_text())
+        self.assertIn('src/fonts/*.woff2', (ROOT / '.github/workflows/pages.yml').read_text())
+        self.assertIn('class="main-actions"', self.html)
+        self.assertNotIn('drawMenuBg', self.js)
 
     def test_javascript_syntax(self):
         for script in (ROOT / 'src').glob('*.js'):

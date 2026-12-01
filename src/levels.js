@@ -4,7 +4,7 @@
     const levels = [
         { id: 0, ru: 'ОБУЧЕНИЕ', en: 'TRAINING', cover: 0, mix: {}, walls: [] },
         { id: 1, ru: 'СКЛАД', en: 'WAREHOUSE', cover: 24,
-            mix: { melee: 6, ranged: 4 },
+            mix: { shooter: 4, flanker: 2, rusher: 3, heavy: 1 },
             // Staggered storage rows: a central route and two flanking routes.
             walls: [[640, 420, 520, 60], [640, 820, 520, 60],
                 [1560, 620, 520, 60], [1560, 1120, 520, 60],
