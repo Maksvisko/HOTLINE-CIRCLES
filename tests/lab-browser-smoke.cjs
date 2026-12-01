@@ -59,6 +59,40 @@ const assert=require('node:assert/strict');
         if(process.env.SCREENSHOT_PATH)await page.screenshot({path:process.env.SCREENSHOT_PATH});
         await page.keyboard.press('Escape');await page.clock.runFor(50);
         assert.equal(await page.locator('#pause').textContent(),'Продолжить');
+        // Capture only in tests; production exposes no global room state.
+        await page.evaluate(()=>{
+            const create=GameLab.create;
+            GameLab.create=(...args)=>(window.testLab=create(...args));
+        });
+        for(const type of ['shooter','flanker','heavy','rusher']){
+            await page.locator('#enemyType').selectOption(type);
+            await page.clock.runFor(100);
+            assert.equal(await page.evaluate(()=>testLab.enemies[0].type),type);
+            assert.equal(await page.locator('#watch option').count(),1);
+        }
+        await page.locator('#encounter').selectOption('pair');
+        assert.equal(await page.locator('#watch option').count(),2);
+        await page.locator('#encounter').selectOption('mixed');
+        for(const scene of ['cover','open','search','corridor']){
+            await page.locator('#scenario').selectOption(scene);
+            await page.clock.runFor(150);
+            assert.equal(await page.locator('#watch option').count(),4);
+            assert.ok(await page.evaluate(()=>testLab.nav.connected));
+            // Fast deterministic simulation through the same model used by the live loop.
+            await page.evaluate(()=>{for(let i=0;i<600;i++)testLab.step(1/60);});
+            await page.clock.runFor(50);
+            assert.match(await page.locator('#status').textContent(),/Враги 4\/4/);
+        }
+        await page.locator('#watch').selectOption('3');
+        await page.clock.runFor(50);
+        assert.equal(await page.evaluate(()=>testLab.enemies[2].type),'heavy');
+        assert.ok((await page.locator('#roster').textContent()).includes('Тяжёлый'));
+        await page.locator('#reset').click();
+        assert.equal(await page.locator('#watch').inputValue(),'1');
+        await page.locator('#scenario').selectOption('search');
+        await page.clock.runFor(1600);
+        if(process.env.SCREENSHOT_PATH)await page.screenshot({path:process.env.SCREENSHOT_PATH});
+        console.log('PASS: four roles, pair/mixed groups, four scenes, selected-enemy inspector, reset');
         await page.setViewportSize({width:700,height:900});
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
         assert.deepEqual(errors,[]);
