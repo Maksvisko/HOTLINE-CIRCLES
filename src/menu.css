@@ -1,0 +1,66 @@
+/* HOTLINE / CUT — original type, hard edges, registration marks and flat ink.
+   The game's in-combat neon effects deliberately keep their existing palette. */
+@font-face { font-family: 'Hotline Cut'; src: url('fonts/hotline-cut.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+:root { --paper: #e6e6d9; --ink: #0e1110; --signal: #ec553f; --acid: #d4e484; --rule: #363d37; }
+body { background: var(--ink); }
+.menu h1 { font-family: 'Hotline Cut', Impact, sans-serif; font-weight: 400; background: none; -webkit-text-fill-color: var(--paper); color: var(--paper); animation: none; text-shadow: none; letter-spacing: -0.03em; }
+.menu-button, .level-button, .death-button, .pause-button { background: #222822 !important; color: var(--paper); box-shadow: none; border: 1px solid #4b5349; border-radius: 0; font: 400 21px/1.3 'Hotline Cut', 'Courier New', monospace; padding: 15px 24px; transition: background .15s, color .15s; }
+.menu-button:hover, .level-button:hover, .death-button:hover, .pause-button:hover { transform: none; box-shadow: none; color: var(--ink); background: var(--acid) !important; }
+.menu-button:focus-visible, .level-button:focus-visible, .death-button:focus-visible, .pause-button:focus-visible { outline: 2px solid var(--acid); outline-offset: 4px; }
+#mainMenu { position: fixed; inset: 0; left: 0; top: 0; transform: none; width: 100%; max-width: none; min-height: 100vh; height: 100dvh; overflow-x: hidden; overflow-y: auto; padding: clamp(24px, 6vh, 68px) clamp(24px, 6vw, 100px) 28px; text-align: left; align-items: flex-start; flex-direction: column; background: var(--ink); isolation: isolate; }
+#mainMenu::before { content: ''; position: fixed; inset: 0; background-image: radial-gradient(#71806a2b .7px, transparent .7px); background-size: 6px 6px; pointer-events: none; z-index: -1; }
+.menu-identity { position: relative; z-index: 2; }
+.menu-kicker { font: 11px/1.3 'Courier New', monospace; color: var(--acid); letter-spacing: 2px; margin-bottom: clamp(20px, 4vh, 40px); }
+.menu-kicker span { color: #8f978c; margin-left: 25px; letter-spacing: 1px; }
+#mainMenu #titleText { font-size: clamp(54px, min(8vw, 14vh), 116px); line-height: .94; margin: 0; text-align: left; transform: none; letter-spacing: -.05em; text-transform: uppercase; position: relative; }
+#mainMenu #titleText > span { display: block; animation: none; transform: none; }
+#mainMenu #titleText > span:last-child { color: var(--acid); -webkit-text-fill-color: var(--acid); }
+#mainMenu .logo-period { color: var(--signal); -webkit-text-fill-color: var(--signal); display: inline; animation: none; }
+#secretButton { position: absolute; top: 36px; left: 0; width: 34px; height: 40px; opacity: 0; background: none; border: 0; cursor: pointer; }
+#secretButton:focus-visible { opacity: 1; outline: 1px dashed var(--signal); }
+#mainMenu .main-actions { margin-top: clamp(25px, 5vh, 50px); width: min(510px, 43vw); z-index: 2; }
+#mainMenu .menu-button { position: relative; width: 100%; max-width: none; margin: 0; min-height: 59px; border: 0; border-top: 1px solid var(--rule); background: transparent !important; color: var(--paper); padding: 18px 36px 18px 38px; font-size: clamp(18px, 1.7vw, 25px); text-align: left; text-decoration: none; line-height: 1.2; }
+#mainMenu .menu-button:last-child { border-bottom: 1px solid var(--rule); }
+#mainMenu .menu-button::before { content: attr(data-index); position: absolute; left: 0; top: 50%; transform: translateY(-50%); font: 11px 'Courier New', monospace; color: #838d7c; }
+#mainMenu .menu-button::after { content: '↗'; position: absolute; right: 5px; top: 50%; transform: translateY(-50%); font: 24px 'Courier New', monospace; color: #6f7969; }
+#mainMenu .menu-button:hover, #mainMenu .menu-button:focus-visible { color: var(--acid); background: #d4e4840a !important; outline-offset: -1px; }
+#mainMenu .menu-button:hover::after { color: var(--acid); }
+#mainMenu #startButton { color: var(--acid); }
+#mainMenu #hardModeButton:hover { color: var(--signal); }
+.menu-footer-line { display: flex; justify-content: space-between; width: min(510px, 43vw); margin-top: auto; padding-top: 30px; color: #899280; font-size: 10px; letter-spacing: 1px; gap: 12px; z-index: 2; }
+.menu-poster { position: absolute; right: -2vw; top: 50%; transform: translateY(-50%); width: min(56vw, 920px); color: #d7d9c9; pointer-events: none; }
+.menu-poster svg { display: block; width: 100%; height: auto; }
+.poster-caption { display: flex; justify-content: space-between; position: absolute; left: 13.7%; right: 18%; bottom: 12%; font: 11px 'Courier New', monospace; color: #929b89; gap: 20px; }
+.poster-caption span:first-child { color: var(--signal); }
+.poster-registration { position: absolute; right: 9%; top: 10%; writing-mode: vertical-rl; color: #76816d; font: 9px 'Courier New', monospace; letter-spacing: 2px; }
+#settingsMenu, #levelSelect, #characterSelect, .pause-menu, .death-menu { background: #101510f5 !important; border: 1px solid #4b5349 !important; border-radius: 0 !important; box-shadow: none !important; }
+.character-card { border-radius: 0; border-color: #4b5349; background: #1a201a; box-shadow: none; }
+.character-card:hover, .character-card.selected { border-color: var(--acid); box-shadow: none; background: #283022; }
+.character-name { color: var(--acid); text-shadow: none; }
+#levelGrid .level-button { min-width: 0; font-size: clamp(14px, 2vw, 21px); }
+.menu h1 { font-size: clamp(28px, 4vw, 58px); }
+@media (max-width: 900px) {
+    .menu-poster { width: 61vw; right: -17vw; opacity: .25; }
+    #mainMenu .main-actions, .menu-footer-line { width: min(490px, 70vw); }
+    .poster-caption, .poster-registration { display: none; }
+    .menu-kicker span { margin-left: 12px; font-size: 9px; }
+}
+@media (max-width: 560px) {
+    #mainMenu { padding: 28px 24px 24px; }
+    #mainMenu #titleText { font-size: clamp(48px, 12vw, 68px); }
+    #mainMenu .main-actions, .menu-footer-line { width: 100%; }
+    #mainMenu .menu-button { font-size: 19px; min-height: 58px; }
+    .menu-poster { width: 88vw; right: -42vw; top: 24%; opacity: .12; }
+    .menu-kicker span { display: block; margin: 8px 0 0; }
+    #levelGrid { grid-template-columns: 1fr 1fr !important; }
+    #settingsMenu { width: 92vw; padding: 20px !important; max-height: 94dvh; overflow: auto; }
+}
+@media (max-height: 620px) and (min-width: 561px) {
+    #mainMenu { padding-top: 22px; padding-bottom: 18px; }
+    .menu-kicker { margin-bottom: 16px; }
+    #mainMenu #titleText { font-size: 64px; }
+    #mainMenu .main-actions { margin-top: 20px; }
+    #mainMenu .menu-button { min-height: 45px; padding-top: 12px; padding-bottom: 12px; }
+    .menu-footer-line { padding-top: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .menu-button, .level-button { transition: none; } }

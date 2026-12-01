@@ -368,165 +368,9 @@
             }
         });
 
-        /* =======================
-           Neon Miami 2D menu background
-        ======================= */
+        // Menu identity is static vector artwork, not a continuously animated synthwave loop.
         const menuBg = document.getElementById('menuBg');
-        const mctx = menuBg.getContext('2d');
-        let menuBgT = 0;
-        const stars = Array.from({ length: 140 }, () => ({
-            x: Math.random(),
-            y: Math.random(),
-            r: 0.2 + Math.random() * 1.7,
-            p: Math.random() * Math.PI * 2,
-            s: 0.5 + Math.random() * 1.6
-        }));
-
-        function resizeMenuBg() {
-            const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
-            menuBg.width = Math.floor(window.innerWidth * dpr);
-            menuBg.height = Math.floor(window.innerHeight * dpr);
-            menuBg.style.width = window.innerWidth + 'px';
-            menuBg.style.height = window.innerHeight + 'px';
-            mctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        }
-        window.addEventListener('resize', resizeMenuBg);
-        resizeMenuBg();
-
-        function setMenuBgVisible(visible) {
-            menuBg.style.opacity = visible ? '1' : '0';
-        }
-
-        function drawMenuBg() {
-            menuBgT += 1 / 60;
-
-            const w = window.innerWidth;
-            const h = window.innerHeight;
-
-            // Only animate while in menus; keep it lightweight otherwise
-            const menuVisible = (gameState === 'menu');
-            setMenuBgVisible(menuVisible);
-            if (!menuVisible) {
-                requestAnimationFrame(drawMenuBg);
-                return;
-            }
-
-            // Background gradient
-            const g = mctx.createLinearGradient(0, 0, 0, h);
-            g.addColorStop(0, '#04040c');
-            g.addColorStop(0.55, '#090928');
-            g.addColorStop(1, '#020208');
-            mctx.fillStyle = g;
-            mctx.fillRect(0, 0, w, h);
-
-            // Subtle haze
-            const haze = mctx.createRadialGradient(w * 0.5, h * 0.35, 0, w * 0.5, h * 0.35, Math.max(w, h) * 0.8);
-            haze.addColorStop(0, 'rgba(255, 0, 255, 0.06)');
-            haze.addColorStop(0.55, 'rgba(0, 255, 255, 0.05)');
-            haze.addColorStop(1, 'rgba(0, 0, 0, 0)');
-            mctx.fillStyle = haze;
-            mctx.fillRect(0, 0, w, h);
-
-            // Stars
-            for (const s of stars) {
-                const tw = 0.55 + 0.45 * Math.sin(menuBgT * s.s * 1.25 + s.p);
-                mctx.globalAlpha = tw;
-                mctx.fillStyle = 'rgba(255,255,255,0.95)';
-                const x = s.x * w;
-                const y = s.y * h * 0.7;
-                mctx.beginPath();
-                mctx.arc(x, y, s.r, 0, Math.PI * 2);
-                mctx.fill();
-            }
-            mctx.globalAlpha = 1;
-
-            // Neon sun
-            const sunX = w * 0.72;
-            const sunY = h * 0.28;
-            const sunR = Math.min(w, h) * 0.16;
-            const sunGrad = mctx.createRadialGradient(sunX, sunY, 0, sunX, sunY, sunR);
-            sunGrad.addColorStop(0, 'rgba(255, 230, 140, 0.95)');
-            sunGrad.addColorStop(0.35, 'rgba(255, 80, 200, 0.85)');
-            sunGrad.addColorStop(1, 'rgba(255, 0, 255, 0.0)');
-            mctx.fillStyle = sunGrad;
-            mctx.beginPath();
-            mctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
-            mctx.fill();
-
-            // Sun scanlines
-            mctx.save();
-            mctx.beginPath();
-            mctx.arc(sunX, sunY, sunR * 0.75, 0, Math.PI * 2);
-            mctx.clip();
-            mctx.globalAlpha = 0.25;
-            for (let y = -sunR; y < sunR; y += 6) {
-                const yy = sunY + y;
-                mctx.fillStyle = y % 12 === 0 ? 'rgba(0,255,255,0.16)' : 'rgba(0,0,0,0.12)';
-                mctx.fillRect(sunX - sunR, yy, sunR * 2, 2);
-            }
-            mctx.restore();
-            mctx.globalAlpha = 1;
-
-            // Horizon & grid
-            const horizonY = h * 0.62;
-            const vanishX = w * 0.5;
-
-            // Horizon glow
-            const hz = mctx.createLinearGradient(0, horizonY - 80, 0, horizonY + 120);
-            hz.addColorStop(0, 'rgba(255,0,255,0)');
-            hz.addColorStop(0.45, 'rgba(255,0,255,0.16)');
-            hz.addColorStop(0.6, 'rgba(0,255,255,0.14)');
-            hz.addColorStop(1, 'rgba(0,0,0,0)');
-            mctx.fillStyle = hz;
-            mctx.fillRect(0, horizonY - 80, w, 220);
-
-            // Grid lines (2D perspective illusion)
-            mctx.lineWidth = 1;
-            mctx.globalAlpha = 0.75;
-
-            // Vertical rays
-            const rays = 22;
-            for (let i = -rays; i <= rays; i++) {
-                const x = vanishX + i * (w / (rays * 2)) * 1.2;
-                mctx.strokeStyle = i % 2 === 0 ? 'rgba(0, 255, 255, 0.35)' : 'rgba(255, 0, 255, 0.22)';
-                mctx.beginPath();
-                mctx.moveTo(vanishX, horizonY);
-                mctx.lineTo(x, h);
-                mctx.stroke();
-            }
-
-            // Horizontal lines moving
-            const speed = 0.6;
-            const lines = 30;
-            for (let i = 0; i < lines; i++) {
-                const p = (i / lines);
-                const ease = p * p;
-                const y = horizonY + ease * (h - horizonY);
-                // Make them move: shift index by time
-                const phase = (menuBgT * speed) % 1;
-                const yy = horizonY + ((ease + phase) % 1) * (h - horizonY);
-
-                const widthAtY = (yy - horizonY) / (h - horizonY);
-                const half = (w * 0.9) * widthAtY;
-
-                mctx.strokeStyle = i % 2 === 0 ? 'rgba(255, 0, 255, 0.22)' : 'rgba(0, 255, 255, 0.18)';
-                mctx.beginPath();
-                mctx.moveTo(vanishX - half, yy);
-                mctx.lineTo(vanishX + half, yy);
-                mctx.stroke();
-            }
-            mctx.globalAlpha = 1;
-
-            // Subtle vignette
-            const vig = mctx.createRadialGradient(w * 0.5, h * 0.5, Math.min(w, h) * 0.1, w * 0.5, h * 0.5, Math.max(w, h) * 0.75);
-            vig.addColorStop(0, 'rgba(0,0,0,0)');
-            vig.addColorStop(1, 'rgba(0,0,0,0.55)');
-            mctx.fillStyle = vig;
-            mctx.fillRect(0, 0, w, h);
-
-            requestAnimationFrame(drawMenuBg);
-        }
-        requestAnimationFrame(drawMenuBg);
+        menuBg.style.display = 'none';
 
         window.onload = () => {
             drawCharacterIcon('charStandard', '#ff0000', true, false, false);
@@ -647,8 +491,8 @@
                 ru: {
                     title: 'HOTLINE CIRCLES',
                     start: 'Начать игру',
-                    hard: '💀 HARD-MODE 💀',
-                    settings: '⚙️ Настройки',
+                    hard: 'HARD-MODE',
+                    settings: 'Настройки',
                     settingsTitle: 'НАСТРОЙКИ',
                     languageLabel: 'Язык / Language',
                     resolutionLabel: 'Размер окна',
@@ -673,8 +517,8 @@
                 en: {
                     title: 'HOTLINE CIRCLES',
                     start: 'Start Game',
-                    hard: '💀 HARD-MODE 💀',
-                    settings: '⚙️ Settings',
+                    hard: 'HARD-MODE',
+                    settings: 'Settings',
                     settingsTitle: 'SETTINGS',
                     languageLabel: 'Language',
                     resolutionLabel: 'Window size',
@@ -698,7 +542,11 @@
                 }
             }[lang];
 
-            document.getElementById('titleText').textContent = texts.title;
+            document.getElementById('menuEdition').textContent = lang === 'ru' ? 'АРКАДНЫЙ БОЕВИК / ВИД СВЕРХУ' : 'TOP-DOWN / ARCADE ACTION';
+            document.getElementById('devRoomLink').textContent = lang === 'ru' ? 'Комната разработчика' : 'Developer room';
+            document.getElementById('menuTagline').textContent = lang === 'ru' ? 'БЫСТРО ДУМАЙ. БЫСТРЕЕ ДЕЙСТВУЙ.' : 'THINK FAST. MOVE FASTER.';
+            document.getElementById('menuFeature').textContent = lang === 'ru' ? '01 / СКЛАД' : '01 / WAREHOUSE';
+            document.getElementById('menuFeatureNote').textContent = lang === 'ru' ? 'НОВЫЕ ПРАВИЛА ОХОТЫ' : 'NEW RULES OF THE HUNT';
             document.getElementById('startButton').textContent = texts.start;
             document.getElementById('hardModeButton').textContent = texts.hard;
             document.getElementById('settingsButton').textContent = texts.settings;
@@ -1369,7 +1217,7 @@
 
         function initLevel(level) {
             Campaign.get(level);
-            sessionToken++; combatTimers = []; simulationTime = 0;
+            sessionToken++; combatTimers = []; simulationTime = 0; enemyIdCounter = 1;
             levelRandom = GameWorld.seeded(levelSeed ^ (level * 7919));
             combatEffects.reset(); muzzleFlashes = [];
             canShoot = true; shootCooldown = 0; resetInput();
@@ -1865,6 +1713,9 @@
         }
 
         function createEnemy(x, y, type, level, isTutorialEnemy = false) {
+            if (level === 1 && Object.hasOwn(ShooterAI.profiles, type) && !isTutorialEnemy) {
+                return CampaignAI.create(x, y, type, enemyIdCounter++, levelSeed);
+            }
             const data = {
                 melee: { color: '#ff8800', speed: (3.5 + level * 0.4) * 1.6, hp: 40 + level * 15, damage: 0.8, radius: 12, groupRange: 200 },
                 ranged: { color: '#0088ff', speed: 2.5 * 2, hp: 35 + level * 10, shootInterval: 1500 - level * 100, radius: 11, flankTimer: 0, flankAngle: Math.random() * Math.PI * 2 },
@@ -2357,6 +2208,20 @@
             for (let i = enemies.length - 1; i >= 0; i--) {
                 const e = enemies[i];
                 if (e.hitFlash > 0) e.hitFlash--;
+                if (e.ai) {
+                    CampaignAI.update(e, player, enemies, walls, navigation, (body, angle) => {
+                        enemyBullets.push({ x: body.x, y: body.y, radius: body.type === 'heavy' ? 6 : 4,
+                            speedX: Math.cos(angle) * body.profile.bulletSpeed / 60,
+                            speedY: Math.sin(angle) * body.profile.bulletSpeed / 60,
+                            damage: body.profile.damage, color: body.color, ai: true, ownerId: body.id });
+                    }, body => {
+                        if (!(abilityActive && selectedCharacter === 'tank')) {
+                            player.hp -= body.profile.damage; updateHUD();
+                        }
+                        return true; // Shield also consumes this swing, not repeated contact damage.
+                    });
+                    continue;
+                }
                 const dist = Math.hypot(player.x - e.x, player.y - e.y);
                 findPath(e);
                 if (e.isTutorialEnemy && tutorialStage < 4) e.speed = 0;
@@ -2427,8 +2292,19 @@
                 }
             }
 
+            if (currentLevel === 1) CampaignAI.separate(enemies, walls);
             for (let i = enemyBullets.length - 1; i >= 0; i--) {
                 const b = enemyBullets[i];
+                if (b.ai) {
+                    const x = b.x, y = b.y;
+                    const hit = CampaignAI.advanceBullet(b, player, enemies, walls);
+                    combatEffects.trace(x, y, b.x, b.y, b.color, true);
+                    if (hit.hitPlayer && !(abilityActive && selectedCharacter === 'tank')) {
+                        player.hp -= b.damage; updateHUD();
+                    }
+                    if (hit.consumed || b.x < 0 || b.y < 0 || b.x > WORLD_WIDTH || b.y > WORLD_HEIGHT) enemyBullets.splice(i, 1);
+                    continue;
+                }
                 if (b.mine) { b.timer--; if (b.timer <= 0) { for (let j = 0; j < 8; j++) { const angle = (Math.PI * 2 / 8) * j; enemyBullets.push({ x: b.x, y: b.y, radius: 4, speedX: Math.cos(angle) * 6, speedY: Math.sin(angle) * 6, damage: 10, color: '#ff00ff' }); } enemyBullets.splice(i, 1); continue; } }
                 else {
                     if (b.homing) { const angleToPlayer = Math.atan2(player.y - b.y, player.x - b.x); b.speedX += Math.cos(angleToPlayer) * 0.15; b.speedY += Math.sin(angleToPlayer) * 0.15; const speed = Math.hypot(b.speedX, b.speedY); if (speed > 8) { b.speedX = (b.speedX / speed) * 8; b.speedY = (b.speedY / speed) * 8; } }
@@ -2896,6 +2772,26 @@
             ctx.restore();
         }
 
+        function drawCampaignEnemy(e) {
+            const warning = ['aim', 'burst', 'lunge'].includes(e.state), r = e.radius;
+            ctx.save(); ctx.translate(e.x, e.y); ctx.rotate(warning ? e.aim : e.angle);
+            if (warning) {
+                ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 2; ctx.setLineDash([6, 7]);
+                ctx.beginPath(); ctx.moveTo(r + 8, 0); ctx.lineTo(e.type === 'rusher' ? 125 : 210, 0); ctx.stroke(); ctx.setLineDash([]);
+            }
+            ctx.fillStyle = e.hitFlash > 0 ? '#fff' : warning ? '#ffd166' : e.color;
+            ctx.strokeStyle = '#e6edf5'; ctx.lineWidth = warning ? 3 : 1.5; ctx.beginPath();
+            if (e.profile.shape === 'circle') ctx.arc(0, 0, r, 0, Math.PI * 2);
+            else if (e.profile.shape === 'square') ctx.rect(-r * 0.8, -r * 0.8, r * 1.6, r * 1.6);
+            else { ctx.moveTo(r + 4, 0); ctx.lineTo(-r * 0.85, -r * 0.9); ctx.lineTo(-r * 0.85, r * 0.9); ctx.closePath(); }
+            ctx.fill(); ctx.stroke(); ctx.strokeStyle = '#141822'; ctx.lineWidth = 3; ctx.beginPath();
+            if (e.type === 'flanker') { ctx.moveTo(-8, -7); ctx.lineTo(0, 0); ctx.lineTo(-8, 7); }
+            else { ctx.moveTo(-5, 0); ctx.lineTo(r * 0.6, 0); }
+            ctx.stroke(); ctx.restore();
+            ctx.fillStyle = '#111'; ctx.fillRect(e.x - 23, e.y - r - 12, 46, 4);
+            ctx.fillStyle = e.color; ctx.fillRect(e.x - 23, e.y - r - 12, 46 * Math.max(0, e.hp / e.maxHP), 4);
+        }
+
         function draw() {
             // Level-themed backdrop (screen-space)
             const bgA = hardMode ? '#1a0a0a' : (levelTheme?.floorA || '#1a1a1a');
@@ -3167,7 +3063,7 @@
             drawWeaponPickups();
 
             enemies.forEach(e => {
-
+                if (e.ai) { drawCampaignEnemy(e); return; }
                 ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.color;
                 ctx.beginPath();
                 ctx.arc(e.x, e.y, e.radius, 0, Math.PI * 2);
