@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>HOTLINE LAB — комната разработчика</title>
+    <link rel="stylesheet" href="src/dev-room.css">
+</head>
+<body>
+    <header><div><span class="eyebrow">HOTLINE CIRCLES / EXPERIMENT 01</span><h1>Комната разработчика</h1></div><a href="index.html">← В основную игру</a></header>
+    <main>
+        <section class="arena-panel">
+            <div class="toolbar">
+                <button id="reset">R · Перезапуск</button>
+                <button id="pause">Пауза</button>
+                <label>Сцена <select id="scenario"><option value="cover">Укрытия</option><option value="open">Открытая дуэль</option></select></label>
+                <button id="nextSeed">Другой характер</button>
+                <label><input id="god" type="checkbox" checked> Бессмертие</label>
+                <label><input id="debug" type="checkbox" checked> Мысли AI</label>
+            </div>
+            <div class="canvas-wrap"><canvas id="labCanvas" width="1600" height="1000" tabindex="0" aria-label="Тестовая арена. WASD — движение, мышь — прицел, ЛКМ — стрельба."></canvas></div>
+            <div id="status" role="status"></div>
+            <p class="controls">WASD / ЦФЫВ — движение · ЛКМ — пистолет · Esc — пауза · R — повторить с тем же характером</p>
+        </section>
+        <aside>
+            <span class="eyebrow">ПРОТОТИП / НЕ В КАМПАНИИ</span>
+            <h2>Стрелок-треугольник</h2>
+            <p>Замечает → готовится → короткая очередь → пауза → новая позиция. Вершина показывает направление атаки.</p>
+            <div class="readout"><span>Решение</span><strong id="decision">—</strong><p id="reason">—</p></div>
+            <dl><dt>Видит игрока</dt><dd id="sight">—</dd><dt>Память</dt><dd id="memory">—</dd><dt>Характер / seed</dt><dd id="seed">—</dd></dl>
+            <h3>Что проверять</h3>
+            <ul><li>Жёлтый контур и линия — подготовка. Уйди в сторону, чтобы уклониться от очереди.</li><li>Спрячься за блоком: враг проверит последнее место, но не узнает новый маршрут.</li><li>После очереди есть окно для ответа. Попадания могут заставить его сменить угол.</li><li>Бирюзовый пунктир — выбранная точка смещения. Крестик — последнее место обнаружения.</li></ul>
+            <h3>Последние действия</h3><p id="history" class="history">—</p>
+            <p class="note">Изолированный полигон для наработок. Старые враги, баланс и уровни основной игры не изменены. Форма треугольная, коллизия круглая — без зацепов углами.</p>
+        </aside>
+    </main>
+    <script src="src/world.js"></script>
+    <script src="src/shooter-ai.js"></script>
+    <script src="src/dev-room.js"></script>
+</body>
+</html>
