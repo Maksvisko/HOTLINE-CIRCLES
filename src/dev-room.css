@@ -1,0 +1,18 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #090b16; color: #e4e9f8; font: 14px/1.55 'Courier New', monospace; }
+header { padding: 22px 28px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #273044; gap: 20px; }
+h1 { font-size: 24px; margin: 4px 0 0; } h2 { font-size: 22px; margin: 10px 0; } h3 { font-size: 14px; color: #a5b5cc; margin-top: 24px; }
+a { color: #75f8e7; } .eyebrow { font-size: 11px; letter-spacing: 2px; color: #75f8e7; }
+main { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; padding: 24px 28px; max-width: 1900px; margin: auto; }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+button, select { background: #161e30; color: #e4e9f8; border: 1px solid #40516c; border-radius: 5px; padding: 9px; font: inherit; cursor: pointer; }
+button:hover, button:focus-visible { border-color: #75f8e7; } label { font-size: 12px; }
+input { accent-color: #75f8e7; } .canvas-wrap { border: 1px solid #374a63; box-shadow: 0 0 35px #00d9ff0a; background: #0d111c; }
+canvas { display: block; width: 100%; height: auto; cursor: crosshair; touch-action: none; }
+#status { padding: 12px 0; color: #75f8e7; min-height: 46px; } .controls, .note { color: #91a1b9; font-size: 12px; }
+aside { border-left: 1px solid #273044; padding-left: 24px; } aside p { color: #acbad0; }
+.readout { background: #151e2e; border-left: 3px solid #ffd166; padding: 14px; margin: 22px 0; }
+.readout span { display: block; color: #91a1b9; font-size: 11px; text-transform: uppercase; } .readout strong { display: block; color: #ffd166; font-size: 18px; margin: 6px 0; } .readout p { font-size: 12px; margin-bottom: 0; }
+dl { display: grid; grid-template-columns: 1fr auto; gap: 10px; font-size: 12px; } dd { margin: 0; color: #75f8e7; }
+ul { padding-left: 18px; font-size: 12px; color: #acbad0; } li { margin-bottom: 12px; } .history { font-size: 12px; }
+@media (max-width: 1000px) { main { grid-template-columns: 1fr; padding: 16px; } aside { border-left: 0; border-top: 1px solid #273044; padding: 22px 0; } header { padding: 16px; flex-wrap: wrap; } h1 { font-size: 20px; } }

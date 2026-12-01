@@ -81,6 +81,23 @@ class ProjectChecks(unittest.TestCase):
                     continue
                 self.assertTrue((ROOT / asset).is_file(), asset)
 
+    def test_development_room_is_separate_and_publishable(self):
+        html = (ROOT / 'dev-room.html').read_text(encoding='utf-8')
+        page = PageParser()
+        page.feed(html)
+        self.assertEqual(len(page.ids), len(set(page.ids)))
+        for asset in page.assets:
+            self.assertNotIn('://', asset)
+            self.assertTrue((ROOT / asset).is_file(), asset)
+        self.assertEqual(re.findall(r'<script src="([^"]+)"', html),
+                         ['src/world.js', 'src/shooter-ai.js', 'src/dev-room.js'])
+        js = (ROOT / 'src/dev-room.js').read_text(encoding='utf-8')
+        ids = set(re.findall(r"\$\('([^']+)'\)", js))
+        self.assertEqual(ids - set(page.ids), set())
+        self.assertIn('href="dev-room.html"', self.html)
+        self.assertNotIn('ShooterAI', self.js)  # No experimental AI in campaign yet.
+        self.assertIn('dev-room.html', (ROOT / '.github/workflows/pages.yml').read_text())
+
     def test_javascript_syntax(self):
         for script in (ROOT / 'src').glob('*.js'):
             subprocess.run(['node', '--check', str(script)], check=True)
