@@ -7,13 +7,15 @@
     <link rel="stylesheet" href="src/dev-room.css">
 </head>
 <body>
-    <header><div><span class="eyebrow">HOTLINE CIRCLES / EXPERIMENT 01</span><h1>Комната разработчика</h1></div><a href="index.html">← В основную игру</a></header>
+    <header><div><span class="eyebrow">HOTLINE CIRCLES / EXPERIMENT 02</span><h1>Комната разработчика</h1></div><a href="index.html">← В основную игру</a></header>
     <main>
         <section class="arena-panel">
             <div class="toolbar">
                 <button id="reset">R · Перезапуск</button>
                 <button id="pause">Пауза</button>
-                <label>Сцена <select id="scenario"><option value="cover">Укрытия</option><option value="open">Открытая дуэль</option></select></label>
+                <label>Сцена <select id="scenario"><option value="cover">Укрытия</option><option value="open">Открытая дуэль</option><option value="search">Поиск за перегородками</option><option value="corridor">Узкие проходы</option></select></label>
+                <label>Противник <select id="enemyType"><option value="shooter">△ Стрелок</option><option value="flanker">❯ Обходчик</option><option value="heavy">□ Тяжёлый</option><option value="rusher">○ Налётчик</option></select></label>
+                <label>Состав <select id="encounter"><option value="solo">Один</option><option value="pair">Пара одного типа</option><option value="mixed">Смешанная группа · 4</option></select></label>
                 <button id="nextSeed">Другой характер</button>
                 <label><input id="god" type="checkbox" checked> Бессмертие</label>
                 <label><input id="debug" type="checkbox" checked> Мысли AI</label>
@@ -24,18 +26,22 @@
         </section>
         <aside>
             <span class="eyebrow">ПРОТОТИП / НЕ В КАМПАНИИ</span>
-            <h2>Стрелок-треугольник</h2>
-            <p>Замечает → готовится → короткая очередь → пауза → новая позиция. Вершина показывает направление атаки.</p>
+            <h2>Лаборатория поведения</h2>
+            <p>△ Стрелок — очередь и смещение. ❯ Обходчик — сначала фланг. □ Тяжёлый — медленный мощный выстрел. ○ Налётчик — сближение и рывок.</p>
+            <label>Наблюдать <select id="watch" aria-label="Наблюдаемый противник"></select></label>
+            <p class="note">Смешанная группа игнорирует выбор одиночного типа. У каждого своя память; патруль не знает скрытую позицию игрока.</p>
             <div class="readout"><span>Решение</span><strong id="decision">—</strong><p id="reason">—</p></div>
-            <dl><dt>Видит игрока</dt><dd id="sight">—</dd><dt>Память</dt><dd id="memory">—</dd><dt>Характер / seed</dt><dd id="seed">—</dd></dl>
+            <dl><dt>Видит игрока</dt><dd id="sight">—</dd><dt>Память</dt><dd id="memory">—</dd><dt>Точек проверено</dt><dd id="checks">—</dd><dt>Характер / seed</dt><dd id="seed">—</dd></dl>
             <h3>Что проверять</h3>
-            <ul><li>Жёлтый контур и линия — подготовка. Уйди в сторону, чтобы уклониться от очереди.</li><li>Спрячься за блоком: враг проверит последнее место, но не узнает новый маршрут.</li><li>После очереди есть окно для ответа. Попадания могут заставить его сменить угол.</li><li>Бирюзовый пунктир — выбранная точка смещения. Крестик — последнее место обнаружения.</li></ul>
+            <ul><li>Жёлтый контур и линия — подготовка. Уйди в сторону, чтобы уклониться от очереди.</li><li>Спрячься: враг дойдёт до последнего места, осмотрится, проверит соседние точки и вернётся к патрулю.</li><li>Жёлтая подготовка даёт время уклониться, после атаки — ответить. В группе стрелки пропускают атаку союзника и не стреляют сквозь него.</li><li>Бирюзовый пунктир — выбранная точка смещения. Крестик — последнее место обнаружения.</li></ul>
+            <h3>Состав группы</h3><p id="roster" class="history" style="white-space:pre-line">—</p>
             <h3>Последние действия</h3><p id="history" class="history">—</p>
             <p class="note">Изолированный полигон для наработок. Старые враги, баланс и уровни основной игры не изменены. Форма треугольная, коллизия круглая — без зацепов углами.</p>
         </aside>
     </main>
     <script src="src/world.js"></script>
     <script src="src/shooter-ai.js"></script>
+    <script src="src/lab-simulation.js"></script>
     <script src="src/dev-room.js"></script>
 </body>
 </html>

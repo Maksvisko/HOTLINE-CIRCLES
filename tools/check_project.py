@@ -90,7 +90,7 @@ class ProjectChecks(unittest.TestCase):
             self.assertNotIn('://', asset)
             self.assertTrue((ROOT / asset).is_file(), asset)
         self.assertEqual(re.findall(r'<script src="([^"]+)"', html),
-                         ['src/world.js', 'src/shooter-ai.js', 'src/dev-room.js'])
+                         ['src/world.js', 'src/shooter-ai.js', 'src/lab-simulation.js', 'src/dev-room.js'])
         js = (ROOT / 'src/dev-room.js').read_text(encoding='utf-8')
         ids = set(re.findall(r"\$\('([^']+)'\)", js))
         self.assertEqual(ids - set(page.ids), set())
